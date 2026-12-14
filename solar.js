@@ -48,9 +48,14 @@ export function solarEvents(time,angle,pitch){
  }
  return list
 }
-export function drawActivity(c,r,events,front){
+export function drawActivity(c,r,events,front,dpr=1,moving=false){
+ const alpha=c.globalAlpha
+ const small=r*dpr<120
+ const strands=small?3:moving?5:8
+ const segments=small?3:6,steps=small?4:5
  c.save()
  c.globalCompositeOperation='lighter'
+ c.lineJoin='round'
  if(!front)c.drawImage(coronaLayer(),-2.4*r,-2.4*r,4.8*r,4.8*r)
  c.scale(r,r)
  for(const {x,y,z,tx,ty,life,height,blast,phase,lean,width} of events){
@@ -58,45 +63,60 @@ export function drawActivity(c,r,events,front){
   const intensity=Math.sin(Math.PI*life)**.82 * Math.min(1,.24+Math.abs(x*ty-y*tx)*1.6)
   const f=life*12+phase
   const opacity=intensity*(front?.68:1)
-  // Coronal loops form a bundle of uneven, sheared strands between two footpoints.
-  for(let layer=0;layer<3;layer++){
-   c.beginPath()
-   for(let k=0;k<(layer===0?3:8);k++){
-    const shift=Math.sin(phase+k*35+layer)
-    const h=height*(1+.18*shift)
-    const w=width*(1+.27*Math.cos(k*11+phase))
-    for(let q=0;q<=22;q++){
-     const t=q*Math.PI/22
-     const rise=Math.sin(t)
-     const d=h*rise*(1+.04*Math.sin(f+q*1.3+k)+.02*Math.cos(q*2.7+f))
-     const u=w*Math.cos(t)+d*(lean+.14*Math.sin(t*3+f*.42+shift)+.09*shift)
-     const rr=1+d-u*u*.5
-     const px=x*rr+tx*u,py=y*rr+ty*u
-     if(!q)c.moveTo(px,py);else c.lineTo(px,py)
-    }
+  // Batch matching lengths of the bundle. Keep the same curve as the
+  // sampling rate changes, with hotter, thicker knots moving up the legs.
+  const paths=Array.from({length:segments},()=>new Path2D())
+  for(let k=0;k<strands;k++){
+   const shift=Math.sin(phase+k*35)
+   const h=height*(1+.18*shift)
+   const w=width*(1+.22*Math.cos(k*11+phase))
+   for(let q=0;q<=segments*steps;q++){
+    const t=q*Math.PI/(segments*steps),rise=Math.sin(t)
+    const d=h*rise*(1+.04*Math.sin(f+t*9+k)+.02*Math.cos(t*18+f))
+    const u=w*Math.cos(t)+d*(lean+.14*Math.sin(t*3+f*.42+shift)+.09*shift)
+    const rr=1+d-u*u*.5
+    const px=x*rr+tx*u,py=y*rr+ty*u
+    if(q)paths[Math.floor((q-1)/steps)].lineTo(px,py)
+    if(q%steps===0&&q<segments*steps)paths[q/steps].moveTo(px,py)
    }
-   c.globalAlpha=opacity*[.105,.28,.76][layer]
-   c.lineWidth=[.032,.009,.0023][layer]
-   c.strokeStyle=['#ff3803','#fa4704','#ff9818'][layer];c.stroke()
+  }
+  for(let j=0;j<segments;j++){
+   const t=Math.PI*(j+.5)/segments
+   const heat=.5+.5*Math.sin(6*Math.sin(t)-f+t)
+   const taper=.64+.25*Math.sin(t)+.24*heat
+   for(let layer=0;layer<3;layer++){
+    c.globalAlpha=alpha*opacity*(.61+.39*heat)*[.086,.29,.8][layer]
+    c.lineWidth=taper*[.032,.009,.0023][layer]
+    c.strokeStyle=['#ff3803','#fa4704','#ff9818'][layer]
+    c.stroke(paths[j])
+   }
   }
   if(blast && life>.3){
-   const u=(life-.3)/.7
-   c.fillStyle='#ff8b23'
-   for(let k=0;k<64;k++){
-    const d=u*(.12+.44*randomAt(k+phase))
-    const b=d*(lean+.66*Math.sin(k*21+phase))+.03*Math.sin(f+k)
-    const size=.001+randomAt(k+phase+8)*.005
-    c.globalAlpha=.74*Math.sin(u*Math.PI)**1.5
-    c.fillRect(x*(1+d)+tx*b,y*(1+d)+ty*b,size,size)
+   // A shared curved plume detaches near the apex. Sample each particle
+   // directly at its age, including when seeking backwards.
+   const u=(life-.3)/.7,count=small?12:moving?24:48
+   const plume=new Path2D()
+   for(let k=0;k<count;k++){
+    const speed=.29+.35*randomAt(k+phase)
+    const spread=randomAt(k+phase+83)-.5
+    const d=height*(.84-.5*u)+u*speed
+    const b=d*(lean+.19*Math.sin(phase+2*u))+spread*(.044+.21*u)
+    const tail=.003+.018*u*speed
+    plume.moveTo(x*(1+d)+tx*b,y*(1+d)+ty*b)
+    plume.lineTo(x*(1+d-tail)+tx*(b-tail*lean),y*(1+d-tail)+ty*(b-tail*lean))
    }
+   c.globalAlpha=alpha*.68*Math.sin(u*Math.PI)**1.5
+   c.strokeStyle='#ff8b23'
+   c.lineWidth=.0036-.0017*u
+   c.stroke(plume)
   }
   const flare=Math.exp(-((life-.33)**2)*70)
   for(const sign of [-1,1]){
    const px=x*(1-width*width*.5)+tx*width*sign,py=y*(1-width*width*.5)+ty*width*sign
-   const radius=.035+.071*flare
+   const radius=.049+.072*flare
    const glow=c.createRadialGradient(px,py,0,px,py,radius)
-   glow.addColorStop(0,'#fff6bb');glow.addColorStop(.21,'#ff961a9c');glow.addColorStop(1,'#ff6a0000')
-   c.globalAlpha=intensity*(.28+flare*.7);c.fillStyle=glow
+   glow.addColorStop(0,'#ffd891db');glow.addColorStop(.32,'#ff961a66');glow.addColorStop(1,'#ff6a0000')
+   c.globalAlpha=alpha*intensity*(.22+flare*.56);c.fillStyle=glow
    c.fillRect(px-radius,py-radius,radius*2,radius*2)
   }
  }

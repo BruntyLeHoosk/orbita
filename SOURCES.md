@@ -59,3 +59,11 @@ python3 build.py
 All generated levels are included in the repository. Normal use only requires Python for the local server. The server entry point loads previews first and revalidates images and audio by file size and modification time. The standalone HTML embeds all levels and both soundtracks. The launcher rebuilds it only if an input is newer.
 
 Automatic quality requests the high level once the projected sphere reaches 1200 physical pixels across. The 8K level requires WebGL 2, a sufficient texture size and at least 8 GB of device memory where that estimate is available. The upper memory level stays resident for that body until a switch to low quality, another surface or another body. The software renderer limits the number of visible pixels during interaction and resolves more detail when paused. The graphics preference is stored locally when browser storage is available.
+
+## Interface in 5.0
+
+The interface is set in [Newsreader](https://github.com/productiontype/Newsreader) by Production Type and [Hanken Grotesk](https://github.com/marcologous/hanken-grotesk) by Alfredo Marco Pradil, both under the [SIL Open Font License 1.1](https://openfontlicense.org/). The three files in `fonts/` are subsets with Basic Latin, Latin-1 and Latin Extended-A. Newsreader was instanced at weight 500 (optical size 40 for names, 16 for the italic map labels) and Hanken Grotesk keeps its weight axis from 400 to 700. The licence texts are in `fonts/OFL-Newsreader.txt` and `fonts/OFL-HankenGrotesk.txt`. `build.py` embeds the fonts in the standalone HTML.
+
+The overview and catalogue now show Venus with its cloud layer. `maps/preview/2.webp` is a 512 pixel reduction of `maps/detail/2.webp`, and `levels.py` reproduces it. The surface map remains available in the detail of Venus.
+
+The camera path between two views follows the smooth zoom and pan curve of van Wijk and Nuij, “Smooth and efficient zooming and panning” (2003).

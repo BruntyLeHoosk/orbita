@@ -9,6 +9,13 @@ void main(){
  screen=vec2(dot(xy,rotation), dot(xy,vec2(-rotation.y,rotation.x)));
  gl_Position=vec4(p,0.,1.);
 }`
+// Radius in Saturn radii, mean opacity and dust colour beyond each edge.
+// Both sphere shaders integrate the same softened steps as the Canvas rings.
+export const ringBands=[
+ [1.18,.2,'173,162,154'],[1.442,.83,'235,217,187'],
+ [1.914,.036,'220,203,178'],[1.984,.55,'220,203,178'],
+ [2.188,.06,'220,203,178'],[2.195,.55,'220,203,178'],[2.28,0,'220,203,178']
+]
 const fragmentSource=`#version 300 es
 precision highp float;
 in vec2 screen;
@@ -157,11 +164,16 @@ void main(){
    rgb*=.86+.19*z;
    rgb+=vec3(.18,.28,.09)*pow(rim,6.);
  }else if(body==3){
-   vec2 cloudUV=uv+vec2(t*.000415,0.);
+   light=(.019+1.07*sqrt(clamp((mu+.1)/1.1,0.,1.)))*smoothstep(-.1,.105,mu);
+   vec2 cloudUV=uv+vec2(t*(.85/2048.),0.);
    float cloud=filtered(clouds,cloudUV,dx,dy).r;
-   float shadow=textureGrad(clouds,cloudUV+vec2(-.0014,.0008),dx,dy).r;
+   float lat=max(.001,length(n.xz));
+   vec2 offset=vec2((n.z*sunlight.x-n.x*sunlight.z)/max(.2,lat),2.*(sunlight.y-n.y*mu));
+   offset*=.0011/(lat*(.52+max(0.,mu)));
+   float shadow=textureGrad(clouds,cloudUV+offset,dx,dy).r*smoothstep(0.,.18,mu);
    vec3 eye=vec3(0.,s,c);
-   float spec=pow(max(0.,dot(n,normalize(sunlight+eye))),115.)*smoothstep(.0,.24,mu);
+   float halfInv=inversesqrt(max(.001,2.+2.*dot(eye,sunlight)));
+   float spec=pow(clamp((mu+z)*halfInv,0.,1.),115.)*smoothstep(.0,.24,mu);
    float water=smoothstep(.04,.24,base.b-base.r);
    if(detail>0.){
      float land=field(st*1260.,1260.)*.14*detail+field(st*3350.,3350.)*.18*fine;
@@ -169,32 +181,37 @@ void main(){
      base*=1.+land*(1.-water);
      float glitter=field(st*vec2(1594.,2980.)+t*.13,1594.);
      spec*=1.+fine*(glitter*1.35);
-     float vapor=wisps(st+vec2(t*.000415,0.),pixel);
+     float vapor=wisps(st+vec2(t*(.85/2048.),0.),pixel);
      cloud=clamp(cloud+cloud*(1.-cloud)*vapor*detail*.91,0.,1.);
    }
-   float darkness=1.-smoothstep(-.18,.035,mu);
+   float darkness=1.-smoothstep(-.265,.065,mu);
    vec3 city=filtered(night,uv,dx,dy);
    float lights=max(0.,city.r-.052);
-   vec3 glow=textureLod(night,uv,4.).r*vec3(1.,.61,.24);
    vec3 terrain=base*(1.-shadow*.3)+vec3(.51,.52,.49)*water*spec;
    rgb=mix(terrain,vec3(.99),cloud*.96)*light;
-   rgb+=darkness*(vec3(.006,.014,.038)+.05*cloud);
-   rgb+=(vec3(4.,2.55,1.24)*lights+.74*max(glow-.06,vec3(0.)))*darkness*(1.-cloud*.6);
-   rgb+=vec3(1.,.51,.19)*(.05+.18*cloud)*(1.-smoothstep(.0,.14,abs(mu)));
+   rgb+=darkness*(vec3(.006,.014,.038)+.068*cloud);
+   rgb+=vec3(4.,2.55,1.24)*lights*darkness*(1.-cloud*.6);
+   rgb+=vec3(1.,.51,.19)*(.052+.13*cloud)*(1.-smoothstep(.0,.19,abs(mu+.018)));
    rgb+=vec3(.25,.55,1.)*(1.36*rim*rim*rim+.18*rim)*smoothstep(-.32,.48,mu);
  }else{
    if(body==6 && n.y>0.){
      float d=length(n.xz-n.y*sunlight.xz/sunlight.y);
-     if(d>1.19 && d<2.27)light*=d>1.91 && d<1.99?.89:.46;
+     float blur=.014+2.4/view.w;
+     float dust=0.;
+     ${ringBands.map(([r,a],j)=>`dust+=(${(a-(ringBands[j-1]?.[1]??0)).toFixed(3)})*smoothstep(${r}-blur,${r}+blur,d);`).join('\n     ')}
+     light*=1.-.72*dust;
    }
    if(body==1 || body==4 || body==9 || body==10){
-     vec2 texel=1./vec2(textureSize(albedo,0));
-     float relief=textureGrad(albedo,uv+texel,dx,dy).g-textureGrad(albedo,uv-texel,dx,dy).g;
-     light*=1.+clamp(relief*1.65,-.27,.27)*sign(sunlight.x);
+     // Keep the length of the tangent projection. Relief naturally fades
+     // under overhead lighting and grows at grazing incidence.
+     float lat=length(n.xz);
+     vec3 east=vec3(n.z,0.,-n.x)/max(.001,lat);
+     vec2 sun=vec2(dot(east,sunlight),dot(cross(n,east),sunlight));
+     vec2 stepUV=sun/vec2(textureSize(albedo,0));
+     stepUV.x/=max(.45,lat);
+     float relief=textureGrad(albedo,uv-stepUV,dx,dy).g-textureGrad(albedo,uv+stepUV,dx,dy).g;
+     light*=1.+clamp(relief*1.65,-.27,.27);
      if(detail>0.){
-       float lat=length(n.xz);
-       vec3 east=vec3(n.z,0.,-n.x)/max(.001,lat);
-       vec2 sun=vec2(dot(east,sunlight),dot(cross(n,east),sunlight));
        float density=body==1?.36:body==9?.21:body==4?.12:.044;
        float pits=crater(st,172.,sun,density,lat)*detail+crater(st,435.,sun,density*1.38,lat)*fine;
        float stone=field(st*1480.,1480.)*.13*detail+field(st*3360.,3360.)*.19*fine;

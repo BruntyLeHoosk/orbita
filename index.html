@@ -1,21 +1,27 @@
 <!doctype html>
 <html lang="cs">
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
-<title>Orbita 4.4 • Zenit</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Orbita – sluneční soustava</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 46 46' fill='none' stroke='%23ffad54' stroke-width='3'%3E%3Crect width='46' height='46' fill='%2303060b' stroke='none'/%3E%3Ccircle cx='23' cy='23' r='12'/%3E%3Cellipse cx='23' cy='23' rx='21' ry='5.5' transform='rotate(-37 23 23)'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css">
 <canvas id="space" aria-label="Sluneční soustava"></canvas>
 <div id="labels"></div>
+<div id="loader" role="status">
+<svg viewBox="0 0 46 46" width="76" height="76" fill="none" stroke="#ffad54" stroke-width="1.6" aria-hidden="true"><circle cx="23" cy="23" r="13"/><g transform="rotate(-37 23 23)"><ellipse cx="23" cy="23" rx="22" ry="5.5"/><g class="loader-x"><circle class="loader-moon" cx="23" cy="23" r="2.6" fill="#ffad54" stroke="none"/></g></g></svg>
+<p>Načítám mapy těles</p>
+<button id="reload" hidden>Načíst znovu</button>
+</div>
 <header>
-<div class="brand"><svg viewBox="0 0 46 46" width="43" height="43" fill="none" stroke="#ffad54" stroke-width="2.5"><circle cx="23" cy="23" r="14"/><ellipse cx="23" cy="23" rx="24" ry="6" transform="rotate(-37 23 23)"/><circle cx="36" cy="9" r="3" fill="#ffad54" stroke="none"/></svg>ORBITA</div>
-<span id="title">Sluneční soustava <small class="version">v4.4</small></span>
+<div class="brand"><svg viewBox="0 0 46 46" width="43" height="43" fill="none" stroke="#ffad54" stroke-width="2.5" aria-hidden="true"><circle cx="23" cy="23" r="14"/><ellipse cx="23" cy="23" rx="24" ry="6" transform="rotate(-37 23 23)"/><circle cx="36" cy="9" r="3" fill="#ffad54" stroke="none"/></svg>Orbita</div>
+<span id="title">Sluneční soustava</span>
 <nav><button id="catalog">Katalog</button><div class="player"><button id="music" title="Hudba"></button><span id="track">Zenit</span><button id="skip" title="Další skladba"></button></div><button id="sound" title="Zvuky těles"></button><button id="help" title="Nápověda"></button><button id="full" title="Celá obrazovka"></button></nav>
 </header>
-<aside hidden></aside>
+<aside inert></aside>
 <footer>
-<div class="bar"><button id="play"></button><i></i><button id="slow" title="Zpomalit"></button><output>1×</output><button id="fast" title="Zrychlit"></button></div>
-<span id="hint"></span>
-<div class="bar"><button id="paths" title="Oběžné dráhy" class="on"></button><button id="names" title="Názvy těles" class="on"></button><i></i><button id="minus" title="Oddálit"></button><button id="plus" title="Přiblížit"></button><button id="reset" title="Výchozí pohled"></button></div>
+<div class="bar"><button id="play"></button><i></i><button id="slow" title="Zpomalit"></button><output id="rate">1×</output><button id="fast" title="Zrychlit"></button><span id="clock" title="Simulovaný čas od spuštění"></span></div>
+<div id="mid"><span id="hint"></span><div id="navigator" role="group" aria-label="Tělesa podle vzdálenosti od Slunce" hidden></div></div>
+<div class="bar"><button id="paths" title="Oběžné dráhy" class="on" aria-pressed="true"></button><button id="names" title="Názvy těles" class="on" aria-pressed="true"></button><i></i><button id="minus" title="Oddálit"></button><button id="plus" title="Přiblížit"></button><button id="reset" title="Výchozí pohled"></button></div>
 </footer>
 <dialog><button id="close" title="Zavřít"></button><section></section></dialog>
 <script type="module" src="app.js"></script>
